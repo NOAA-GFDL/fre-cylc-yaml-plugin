@@ -31,26 +31,21 @@ def pre_configure(srcdir=None, opts=None, rundir=None):
     LOG.info(" *** CALLING READ_YAML PLUGIN *** ")
 
     yml_info = {}
+    if opts is not None:
+        yml_name = getattr(opts, "workflow_name")
 
-    # Find yaml file
-    yaml_files = Path(srcdir).glob("*.yaml")
-    yamls = []
-    for yf in yaml_files:
-        if yf.name != "environment.yaml":
-            yamls.append(yf)
-
-    if not yamls:
-        LOG.warning("NO YAML DETECTED.")
+        # Find yaml file
+        yml = Path(srcdir)/f"{yml_name}.yaml"
+        if not Path(yml).exists():
+            LOG.warning("NO YAML DETECTED. WILL NOT PARSE ANYTHING.")
+            return {}
+    else:
+        LOG.warning("NO workflow name passed in 'cylc install' command")
         return {}
-    if len(yamls) > 1:
-        raise ValueError("Too many YAML configs in src dir - Need"
-                         "clarification for which is the experiment yaml")
 
-    LOG.info(yamls[0])
-    yaml_file = yamls[0]
-
+    LOG.info(f"YAML DETECTED: {yml}")
     # Load yaml file
-    with open(yaml_file, 'r') as f:
+    with open(yml, 'r') as f:
         yml_info = yaml.safe_load(f)
 
     if yml_info is None:
@@ -59,7 +54,6 @@ def pre_configure(srcdir=None, opts=None, rundir=None):
     if yml_info is not None and not isinstance(yml_info, dict):
         raise ValueError("Expected dictionary mapping in YAML file")
 
-    LOG.info("YAML FILE %s DETECTED", yaml_file)
     return {'template_variables': yml_info,
             'templating_detected': 'jinja2'}
 
