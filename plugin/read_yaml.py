@@ -40,7 +40,7 @@ def pre_configure(srcdir=None, opts=None, rundir=None):
             LOG.warning("NO YAML DETECTED. WILL NOT PARSE ANYTHING.")
             return {}
     else:
-        LOG.warning("NO workflow name passed in 'cylc install' command")
+        LOG.warning("NO workflow name passed in 'cylc install' command. YAML not found.")
         return {}
 
     LOG.info(f"YAML DETECTED: {yml}")
@@ -56,15 +56,6 @@ def pre_configure(srcdir=None, opts=None, rundir=None):
 
     return {'template_variables': yml_info,
             'templating_detected': 'jinja2'}
-
-####another thing to try
-#    # inject/mutate jinja2_vars directly
-#    if yml_info and jinja2_vars is not None:
-#        jinja2_vars['yml'] = yml_info
-#
-#    return {'template_variables': {'yml': yml_info},
-#            'templating_detected': 'jinja2'}
-####
 
 ## want this script to accept resolved yaml and create everything needed to run workflow
 # - in dictionary format
