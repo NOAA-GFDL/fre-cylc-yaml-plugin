@@ -31,12 +31,13 @@ def pre_configure(srcdir=None, opts=None, rundir=None):
     """
     LOG.info(" *** CALLING READ_YAML PLUGIN *** ")
 
-    wf_name = yml_name = getattr(opts, "workflow_name", None)
+    wf_name = getattr(opts, "workflow_name", None)
+    yml_name = wf_name.split("__")[0]
 
     yml_info = {}
     if wf_name is not None:
         # Find yaml file
-        yml = Path(srcdir)/f"{wf_name}.yaml"
+        yml = Path(srcdir)/f"{yml_name}.yaml"
         if not Path(yml).exists():
             LOG.warning("NO YAML DETECTED. WILL NOT PARSE ANYTHING.")
             return {}
