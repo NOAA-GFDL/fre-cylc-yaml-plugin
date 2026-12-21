@@ -80,10 +80,15 @@ jobs:
         run: | 
           pip install .
 
-          # see if plugin was installed
-          cylc version --long
+          # see if plugin was installed and Cylc can find it
+          versions=$(cylc version --long | sed 's/\x1b\[[0-9;]*m//g')
+          echo "$versions"
+          if ! grep -qF "read_yaml:pre_configure" <<< "$versions"; then
+              echo "ERROR: plugin not registered with cylc (cylc.pre_configure)"
+              exit 1
+          fi
 
-      - name: Run unit and integration tests
+      - name: Run unit tests
         shell: conda run -p /tmp/cylc-plugin-test bash -e -o pipefail {0}
         run: |
           pip install ".[test]"
@@ -96,7 +101,39 @@ jobs:
           cylc install --workflow-name=ci-plugin-test --no-run-name
           cylc validate --verbose ci-plugin-test
 
-      - name: View rendered flow.cylc
-        shell: conda run -p /tmp/cylc-plugin-test bash {0}
+      - name: Check rendered flow.cylc
+        shell: conda run -p /tmp/cylc-plugin-test bash -e -o pipefail {0}
         run: |
-          cylc view -jv ci-plugin-test 
+          # Render the installed workflow and check the YAML values arrived
+          rendered=$(cylc view -j ci-plugin-test)
+          echo "$rendered"
+          for expected in \
+              "echo hello my baby, hello my darling" \
+              "echo hello my ragtime gal"
+          do
+              if ! grep -qF "$expected" <<< "$rendered"; then
+                  echo "ERROR: rendered flow.cylc is missing: $expected"
+                  exit 1
+              fi
+          done
+          echo "Rendered flow.cylc contains the expected YAML values" 
+
+      - name: Check command-line values override the YAML
+        shell: conda run -p /tmp/cylc-plugin-test bash -e -o pipefail {0}
+        run: |
+          # cylc -s must win over values from flow.yaml
+          rendered=$(cylc view -j \
+              -s "properties={'settings': {'input1': 'from-cli-1', 'input2': 'from-cli-2'}}" \
+              ci-plugin-test)
+          echo "$rendered"
+          for expected in "echo from-cli-1" "echo from-cli-2"; do
+              if ! grep -qF "$expected" <<< "$rendered"; then
+                  echo "ERROR: -s value did not override flow.yaml: $expected"
+                  exit 1
+              fi
+          done
+          if grep -qF "hello my" <<< "$rendered"; then
+              echo "ERROR: flow.yaml value still present despite -s override"
+              exit 1
+          fi
+          echo "Command-line values override flow.yaml"

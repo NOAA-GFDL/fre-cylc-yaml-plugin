@@ -4,14 +4,16 @@ A [Cylc 8](https://cylc.github.io/) pre-configure plugin that lets a workflow
 keep its configuration in YAML instead of in Jinja2 `{% set %}` blocks at the
 top of `flow.cylc`.
 
-If a workflow's source directory contains `flow.yaml`, each top-level key in
-it becomes a Jinja2 variable in `flow.cylc`. If the directory also contains
-`flow.schema.yaml` (a [JSON Schema](https://json-schema.org/) written in
-YAML), `flow.yaml` is validated against it first, and Cylc stops with a list
-of every error.
+If a workflow's source directory (the one containing `flow.cylc`) contains a
+file named `flow.yaml`, each top-level key in it becomes a Jinja2 variable in
+`flow.cylc`. Other YAML files are ignored.
+
+To give the configuration a meaningful name, make `flow.yaml` a symlink to it
+(see [Usage](#usage)).
 
 Workflows without a `flow.yaml` are not affected, so the plugin is safe to
-install in a shared Cylc environment.
+install in a shared Cylc environment. This follows cylc-rose, which acts only
+on workflows that have a `rose-suite.conf`.
 
 ## Installation
 
@@ -22,8 +24,7 @@ Install it wherever Cylc reads `flow.cylc`: where you run `cylc install` and
 `cylc validate`, and on the scheduler host (`cylc play`, `reload`, restarts).
 Job hosts don't need it, because jobs never read `flow.cylc`.
 
-Dependencies (installed automatically by pip): `cylc-flow`, `PyYAML`,
-`jsonschema`.
+Dependencies (installed automatically by pip): `cylc-flow`, `PyYAML`.
 
 ### Option A: a Cylc environment you own (conda or venv)
 
@@ -71,10 +72,17 @@ The `cylc.pre_configure` section should list `preconfigure_plugin` with
 
 ## Usage
 
-Put `flow.yaml` (and optionally `flow.schema.yaml`) next to `flow.cylc`:
+Keep the configuration next to `flow.cylc`, under any name, and point a
+relative `flow.yaml` symlink at it:
+
+```bash
+ln -s c96-amip.yaml flow.yaml      # flow.yaml -> c96-amip.yaml
+```
+
+(A plain file named `flow.yaml` works too.)
 
 ```yaml
-# flow.yaml
+# c96-amip.yaml
 RUN_MODE: retroDEV
 MODELS: [shield24, shield22]
 ```
@@ -92,16 +100,21 @@ MODELS: [shield24, shield22]
 {% endfor %}
 ```
 
-- `cylc install` copies `flow.yaml` and `flow.schema.yaml` into the run
-  directory with `flow.cylc`. The run directory's copy is the one used by
-  `play`, `reload` and restarts.
-- To change settings after installing, edit the source `flow.yaml` and run
+- `cylc install` copies `flow.yaml` into the run directory with `flow.cylc`.
+  A symlink is copied as a symlink, so its target must sit next to
+  `flow.cylc` too; then the run directory gets its own copy of both. The run
+  directory's copy is the one used by `play`, `reload` and restarts.
+- Avoid pointing `flow.yaml` at a file outside the workflow. The link is
+  installed as-is, so the run directory has no copy of its own: edits to that
+  file reach a running workflow at its next reload or restart, without a
+  reinstall, and moving the file breaks the workflow.
+- A broken `flow.yaml` symlink is an error.
+- To change settings after installing, edit the source YAML file and run
   `cylc reinstall` (then `cylc reload` if the workflow is running).
 - Values set on the command line override `flow.yaml`:
   `cylc play -s "RUN_MODE='realtimeDEV'" <workflow>`.
 - Quote YAML strings that look like other types. Unquoted, `YES`/`NO` are
   booleans, `12:00:00` is an integer (base 60) and `202311` is an integer.
-  A schema catches these.
 
 ## Development
 
@@ -110,5 +123,8 @@ pip install -e ".[test]"
 pytest -v test/
 ```
 
-`test/` also contains a small workflow used by CI for an end-to-end
-`cylc install` / `cylc validate` check.
+The pytest tests are unit tests of the plugin. `test/` also contains a small
+workflow that CI (`.github/workflows/parse_yaml_and_pytest.yml`) installs and
+checks end to end: the plugin is registered with Cylc, the workflow validates,
+the YAML values appear in the rendered `flow.cylc`, and `-s` values override
+them.
