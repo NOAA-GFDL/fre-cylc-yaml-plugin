@@ -39,14 +39,17 @@ def _load_yaml(path):
 
 def _validate(config, schema_path):
     """Validate config against a JSON Schema; raise one readable error."""
+    # jsonschema is a required dependency. It is imported here, not at the
+    # top, so that a broken environment only affects workflows that ship a
+    # schema, not every workflow parsed with this plugin installed.
     try:
         import jsonschema  # pylint: disable=import-outside-toplevel
-    except ImportError:
-        LOG.warning(
-            f"{schema_path.name} found but jsonschema is not installed; "
-            f"skipping validation of {CONFIG_FILE}"
-        )
-        return
+    except ImportError as exc:
+        raise WorkflowConfigError(
+            f"{schema_path} found but jsonschema is not installed, so "
+            f"{CONFIG_FILE} cannot be validated. Install jsonschema in "
+            f"this Cylc environment (it is a dependency of this plugin)."
+        ) from exc
     schema = _load_yaml(schema_path)
     validator_cls = jsonschema.validators.validator_for(schema)
     validator = validator_cls(schema)
