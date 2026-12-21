@@ -62,6 +62,7 @@ jobs:
           conda install -y conda-forge::python>=3.11
           conda install -y conda-forge::cylc-flow>=8.4
           conda install -y conda-forge::pyyaml
+          conda install -y conda-forge::rsync
           conda install -y pip
 
       - name: Install the pre-configure plugin
