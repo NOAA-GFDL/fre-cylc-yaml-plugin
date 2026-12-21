@@ -56,8 +56,13 @@ jobs:
         run: | 
           pip install .
 
-          # see if plugin was installed 
+          # see if plugin was installed
           cylc version --long
+
+      - name: Run unit and integration tests
+        run: |
+          pip install .[test]
+          pytest -v test/
 
       - name: Run through cylc
         run: |
