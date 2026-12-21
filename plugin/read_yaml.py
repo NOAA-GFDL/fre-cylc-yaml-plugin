@@ -39,7 +39,7 @@ def pre_configure(srcdir=None, opts=None, rundir=None):
         # Find yaml file
         yml = Path(srcdir)/f"{yml_name}.yaml"
         if not Path(yml).exists():
-            LOG.warning("NO YAML DETECTED. WILL NOT PARSE ANYTHING.")
+            LOG.warning(f"NO YAML ({yml}) DETECTED. WILL NOT PARSE ANYTHING.")
             return {}
     else:
         LOG.warning("NO workflow name passed yet. Can not find YAML without workflow name.")
