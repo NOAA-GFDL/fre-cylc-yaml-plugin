@@ -14,7 +14,7 @@ concurrency:
 
 jobs:
   create_condaenv:
-    name: idk
+    name: Create testing environment
     runs-on: ubuntu-latest
     container:
       image: ghcr.io/noaa-gfdl/fre-cli:miniconda24_gcc14_v2
@@ -44,15 +44,39 @@ jobs:
           echo "updating conda"
           conda update -y conda
 
+      - name: Cache cylc environment
+        id: cache-conda
+        uses: actions/cache@v4.2.0
+        with:
+          path: /tmp/cylc-plugin-test
+          key: cylc-plugin-test-${{ runner.os }}
+
       - name: Create cylc environment
+        if: steps.cache-conda.outputs.cache-hit != 'true'
         run: |
-          conda create -n cylc-plugin-test
-          conda activate cylc-plugin-test
+          echo "to run conda init, sourcing /some/path/to/conda/etc/profile.d/conda.sh"
+          source /opt/software/linux-rocky9-zen2/gcc-11.4.1/miniconda3-24.7.1-akg5caxhoqv3oasili3pgukbyryceq74/etc/profile.d/conda.sh
+
+          echo "to activate env, conda init"
+          conda init
+
+          rm -rf /tmp/cylc-plugin-test
+
+          echo "Create environment"
+          conda create -p /tmp/cylc-plugin-test
+
+          echo "Activate environment"
+          conda activate /tmp/cylc-plugin-test
+
+          echo "Install necessary python and cylc packages"
           conda install -y conda-forge::python>=3.11
           conda install -y conda-forge::cylc-flow>=8.4
           conda install -y conda-forge::pyyaml
+          conda install -y conda-forge::rsync
+          conda install -y pip
 
       - name: Install the pre-configure plugin
+        shell: conda run -p /tmp/cylc-plugin-test bash -e -o pipefail {0}
         run: | 
           pip install .
 
@@ -60,11 +84,13 @@ jobs:
           cylc version --long
 
       - name: Run through cylc
+        shell: conda run -p /tmp/cylc-plugin-test bash {0}
         run: |
           cd test
           cylc install --workflow-name=ci-plugin-test --no-run-name
           cylc validate --verbose ci-plugin-test
 
       - name: View rendered flow.cylc
+        shell: conda run -p /tmp/cylc-plugin-test bash {0}
         run: |
           cylc view -jv ci-plugin-test 
