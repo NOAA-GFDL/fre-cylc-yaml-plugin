@@ -14,7 +14,7 @@ concurrency:
 
 jobs:
   create_condaenv:
-    name: idk
+    name: Create testing environment
     runs-on: ubuntu-latest
     container:
       image: ghcr.io/noaa-gfdl/fre-cli:miniconda24_gcc14_v2
@@ -47,7 +47,14 @@ jobs:
       - name: Create cylc environment
         run: |
           conda create -n cylc-plugin-test
+
+          echo "to activate env, conda init"
+          conda init
+
+          echo "Activate environment"
           conda activate cylc-plugin-test
+
+          echo "Install necessary python and cylc packages"
           conda install -y conda-forge::python>=3.11
           conda install -y conda-forge::cylc-flow>=8.4
           conda install -y conda-forge::pyyaml
