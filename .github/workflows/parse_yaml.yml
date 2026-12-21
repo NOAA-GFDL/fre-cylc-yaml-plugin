@@ -62,9 +62,10 @@ jobs:
           conda install -y conda-forge::python>=3.11
           conda install -y conda-forge::cylc-flow>=8.4
           conda install -y conda-forge::pyyaml
-          conda install pip
+          conda install -y pip
 
       - name: Install the pre-configure plugin
+        shell: conda run -n cylc-plugin-test bash {0}
         run: | 
           pip install .
 
@@ -72,11 +73,13 @@ jobs:
           cylc version --long
 
       - name: Run through cylc
+        shell: conda run -n cylc-plugin-test bash {0}
         run: |
           cd test
           cylc install --workflow-name=ci-plugin-test --no-run-name
           cylc validate --verbose ci-plugin-test
 
       - name: View rendered flow.cylc
+        shell: conda run -n cylc-plugin-test bash {0}
         run: |
           cylc view -jv ci-plugin-test 
