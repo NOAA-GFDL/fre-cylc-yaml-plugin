@@ -44,19 +44,26 @@ jobs:
           echo "updating conda"
           conda update -y conda
 
-      - name: Create cylc environment
-        run: |
-          echo "to run conda init, sourcing /some/path/to/conda/etc/profile.d/conda.sh"
-          source /opt/software/linux-rocky9-zen2/gcc-11.4.1/miniconda3-24.7.1-akg5caxhoqv3oasili3pgukbyryceq74/etc/profile.d/conda.sh
+      - name: Cache cylc environment
+        id: cache-conda
+        uses: actions/cache@v4.2.0
+        with:
+          path: /tmp/cylc-plugin-test
+          key: fre-cli-${{ runner.os }}-py${{ matrix.python-version }}-${{ hashFiles('environment.yml') }}
 
+      - name: Create cylc environment
+        if: steps.cache-conda.outputs.cache-hit != 'true'
+        run: |
           echo "to activate env, conda init"
           conda init
 
+          rm -rf /tmp/cylc-plugin-test
+
           echo "Create environment"
-          conda create -n cylc-plugin-test
+          conda create -p /tmp/cylc-plugin-test
 
           echo "Activate environment"
-          conda activate cylc-plugin-test
+          conda activate /tmp/cylc-plugin-test
 
           echo "Install necessary python and cylc packages"
           conda install -y conda-forge::python>=3.11
@@ -66,7 +73,7 @@ jobs:
           conda install -y pip
 
       - name: Install the pre-configure plugin
-        shell: conda run -n cylc-plugin-test bash {0}
+        shell: conda run -p /tmp/cylc-plugin-test  bash {0}
         run: | 
           pip install .
 
@@ -74,13 +81,13 @@ jobs:
           cylc version --long
 
       - name: Run through cylc
-        shell: conda run -n cylc-plugin-test bash {0}
+        shell: conda run -p /tmp/cylc-plugin-test bash {0}
         run: |
           cd test
           cylc install --workflow-name=ci-plugin-test --no-run-name
           cylc validate --verbose ci-plugin-test
 
       - name: View rendered flow.cylc
-        shell: conda run -n cylc-plugin-test bash {0}
+        shell: conda run -p /tmp/cylc-plugin-test bash {0}
         run: |
           cylc view -jv ci-plugin-test 
