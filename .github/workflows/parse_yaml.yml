@@ -76,7 +76,7 @@ jobs:
           conda install -y pip
 
       - name: Install the pre-configure plugin
-        shell: conda run -p /tmp/cylc-plugin-test  bash {0}
+        shell: conda run -p /tmp/cylc-plugin-test bash -e -o pipefail {0}
         run: | 
           pip install .
 
