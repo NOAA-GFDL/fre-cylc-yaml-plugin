@@ -1,65 +1,77 @@
 """
-This cylc pre-configure plugin allows the workflow to read an
-experiment or workflow YAML file and parse it directly in the
-workflow definition file.
+Cylc pre-configure plugin: load workflow configuration from YAML.
 
-If no YAML file is found or if it is empty, the current behavior
-is to continue with warning. 
+If a file named ``flow.yaml`` sits next to ``flow.cylc``, its top-level
+keys are handed to the workflow as Jinja2 template variables. Other YAML
+files are ignored.
+
+To give the configuration a meaningful name, keep the real file next to
+``flow.cylc`` and make ``flow.yaml`` a relative symlink to it::
+
+    flow.yaml -> c96-amip.yaml
+
+``cylc install`` copies both into the run directory and keeps the link.
+
+Why a fixed file name: Cylc calls pre-configure plugins on *every* parse
+of ``flow.cylc`` (``cylc install``, ``validate``, ``play``, ``reload``,
+``view``, ``graph``...), with ``srcdir`` set to the directory being
+parsed: the source directory at install time, the run directory after.
+Only ``cylc install`` knows a workflow name, so the YAML must be
+discoverable from ``srcdir`` alone. A fixed name also makes using the
+plugin a deliberate choice, as ``rose-suite.conf`` does for cylc-rose:
+workflows without ``flow.yaml`` are left untouched, so the plugin is
+safe to install in a shared Cylc environment.
+
+Values set natively (``cylc play -s KEY=VALUE`` or ``--set-file``)
+override values from ``flow.yaml``.
 """
 from pathlib import Path
+
 import yaml
 from cylc.flow import LOG
+from cylc.flow.exceptions import WorkflowConfigError
+
+CONFIG_FILE = "flow.yaml"
+
 
 def pre_configure(srcdir=None, opts=None, rundir=None):
     """
-    The pre-configure plugin function finds the experiment YAML
-    file, reads/loads the information, and returns the YAML
-    information in a dictionary to be parse by the workflow
-    definition file. It is called prior to running cylc install,
-    cylc validate, cylc graph, and cylc config.
+    Return the contents of ``<srcdir>/flow.yaml`` as Jinja2 template
+    variables, or nothing if that file does not exist.
 
-    :param srcdir: is the directory containing the workflow
-                   definition file to install
-    :type srcdir: path or string
-    :param opts: are CLI options set for a cylc script
-    :type opts: object containing CLI options
-    :param rundir: is the location of the cylc-run directory
-    :type rundir: path or string
-
-    :return:
-    :rtype: dict
+    :param srcdir: directory containing the flow.cylc being parsed
+                   (source dir at install, run dir afterwards)
+    :param opts: Cylc CLI options (unused)
+    :param rundir: run directory, where Cylc provides it (unused)
+    :return: dict with 'template_variables' and 'templating_detected',
+             or an empty dict
     """
-    LOG.info(" *** CALLING READ_YAML PLUGIN *** ")
-
-    wf_name = getattr(opts, "workflow_name", None)
-    yml_name = wf_name.split("__")[0]
-
-    yml_info = {}
-    if wf_name is not None:
-        # Find yaml file
-        yml = Path(srcdir)/f"{yml_name}.yaml"
-        if not Path(yml).exists():
-            LOG.warning(f"NO YAML ({yml}) DETECTED. WILL NOT PARSE ANYTHING.")
-            return {}
-    else:
-        LOG.warning("NO workflow name passed yet. Can not find YAML without workflow name.")
+    # pylint: disable=unused-argument
+    if srcdir is None:
+        return {}
+    yml = Path(srcdir) / CONFIG_FILE
+    if yml.is_symlink() and not yml.exists():
+        raise WorkflowConfigError(
+            f"{yml} is a broken symlink (points to {yml.readlink()})"
+        )
+    if not yml.is_file():
+        LOG.debug(f"No {CONFIG_FILE} in {srcdir}; YAML plugin doing nothing")
         return {}
 
-    LOG.info(f"YAML DETECTED: {yml}")
-    # Load yaml file
-    with open(yml, 'r') as f:
-        yml_info = yaml.safe_load(f)
-
-    if yml_info is None:
-        LOG.warning("YAML IS EMPTY.")
+    with open(yml, "r", encoding="utf-8") as fh:
+        config = yaml.safe_load(fh)
+    if config is None:
+        LOG.warning(f"{yml} is empty; no template variables loaded")
         return {}
-    if yml_info is not None and not isinstance(yml_info, dict):
-        raise ValueError("Expected dictionary mapping in YAML file")
+    if not isinstance(config, dict):
+        raise WorkflowConfigError(
+            f"{yml}: expected a mapping at the top level, "
+            f"got {type(config).__name__}"
+        )
 
-    return {'template_variables': yml_info,
-            'templating_detected': 'jinja2'}
-
-## want this script to accept resolved yaml and create everything needed to run workflow
-# - in dictionary format
-# - gets rid of rose-suite.conf
-# - removes dependency on cylc-rose
+    source = f"{yml} -> {yml.readlink()}" if yml.is_symlink() else f"{yml}"
+    LOG.info(f"Loaded {len(config)} template variables from {source}")
+    return {
+        "template_variables": config,
+        "templating_detected": "jinja2",
+    }

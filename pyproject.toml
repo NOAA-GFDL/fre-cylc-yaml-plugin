@@ -8,6 +8,9 @@ name = "plugin_test"
 version = "0.1.0"
 dependencies = ["cylc-flow", "PyYAML"]
 
+[project.optional-dependencies]
+test = ["pytest"]
+
 [project.entry-points."cylc.pre_configure"]
 preconfigure_plugin = "read_yaml:pre_configure"
 
