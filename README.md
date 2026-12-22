@@ -26,7 +26,7 @@ Job hosts don't need it, because jobs never read `flow.cylc`.
 
 Dependencies (installed automatically by pip): `cylc-flow`, `PyYAML`.
 
-### Option A: a Cylc environment you own (conda or venv)
+### Option A (recommended): a Cylc environment you own (conda or venv)
 
 Activate the environment that provides `cylc`, then:
 
